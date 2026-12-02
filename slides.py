@@ -230,6 +230,36 @@ class DecodeTrace(Deck):
         self.trace("traces/eager_1pass/decode.json", R.body)
 
 
+class TorchCompile(Deck):
+    """What torch.compile does, in two lines (Dynamo, Inductor), then its modes as a table: what each adds and what
+    that does for one token. One step."""
+
+    theme = THEME
+    STAGES = [
+        ("Dynamo", "traces Python's forward into a graph of aten ops"),
+        ("Inductor", "fuses elementwise ops and reductions into Triton kernels; matmuls stay cuBLAS"),
+    ]
+    MODES = [
+        ("default", "fusion", "14 kernels → 6, each still launched from the CPU"),
+        ("reduce-overhead", r"\+ CUDA graphs", "one launch replays the whole forward (fixed shapes)"),
+        ("max-autotune", r"\+ autotuning", "Triton vs cuBLAS per shape, epilogue fusion; slow compile"),
+    ]
+
+    def construct(self):
+        self.title("What torch.compile does")
+        stages = [cell for name, what in self.STAGES for cell in (f"[*{name}*]", f"[{what}]")]
+        header = [f'[#text(fill: rgb("{GREY}"))[{h}]]' for h in ("mode", "adds", "1 token")]
+        modes = [cell for mode, adds, effect in self.MODES for cell in (f"[`{mode}`]", f"[{adds}]", f"[{effect}]")]
+        block = typst(
+            "#stack(spacing: 2em, "
+            "grid(columns: (auto, auto), column-gutter: 1.2em, row-gutter: 0.7em, " + ", ".join(stages) + "), "
+            "grid(columns: (auto, auto, 24em), column-gutter: 1.5em, row-gutter: 0.9em, "
+            "stroke: (x, y) => if y == 0 { (bottom: 0.5pt + gray) }, inset: (y: 0.15em), "
+            + ", ".join(header + modes) + "))", size=SMALL - 2)
+        block.move_to(R.body.center)
+        self.reveal(block, anim=FadeIn)
+
+
 class DecodeTraceCompiled(Deck):
     """The same trace with the block under torch.compile (profile_ffn.py torch --case decode --compile MODE), one slide
     per mode: Inductor's generated Triton kernels and the three cuBLAS GEMVs; with CUDA graphs (reduce-overhead,
@@ -260,6 +290,51 @@ class PrefillTrace(Deck):
     def construct(self):
         self.title(f"torch profiler trace: {SwiGLUBlock.PREFILL} tokens, eager")
         self.trace("traces/eager_1pass/prefill.json", R.body)
+
+
+class CompileRuntimes(Deck):
+    """Wall-clock time per call of the whole block, profiler off, eager and three torch.compile modes, decode and
+    prefill side by side, with the speed-up over eager. Every call ends with a sync, like a real decode step.
+    Decode (~/work/jobs/ffnprof_decode_latency/latency.py, Dec 2): perf_counter around model(x) + synchronize, the
+    median of 200 calls, three repeats agreeing within 2 µs; "CPU launch" is the time until model(x) returns, i.e.
+    enqueuing every kernel (or the graph). Compile removes CPU launch time (79 -> 47 µs with CUDA graphs), but the
+    GPU is busy ~540 µs with the three memory-bound GEMVs and the CPU only has to stay ahead of it, so the total
+    drops by just ~15 µs. Prefill (profile_ffn.py bench, ~/work/jobs/ffnprof_bench_modes): CUDA events around each
+    call, the median of 50; at 50 ms a call, launch overhead and the wall-vs-events difference are negligible.
+    Both on the local RTX 4090."""
+
+    theme = THEME
+    # mode: (decode CPU launch µs, decode total µs), prefill total ms
+    DECODE = {"eager": (79, 597), "default": (59, 580), "reduce-overhead": (47, 586), "max-autotune": (49, 581)}
+    PREFILL = {"eager": 55.9, "default": 53.4, "reduce-overhead": 53.7, "max-autotune": 48.3}
+
+    @staticmethod
+    def table(head, rows):
+        """A booktabs table: head cells, then one row per mode of (name, cells...)."""
+        cells = ["table.hline(stroke: 0.8pt)", *(f"[*{h}*]" for h in head), "table.hline(stroke: 0.5pt)"]
+        for name, *values in rows:
+            cells += [f"[{name if name == 'eager' else f'`{name}`'}]", *(f"[{v}]" for v in values)]
+        cells.append("table.hline(stroke: 0.8pt)")
+        return (f"table(columns: {len(head)}, stroke: none, inset: (x: 0.5em, y: 0.45em), "
+                f"align: (left, {', '.join(['right'] * (len(head) - 1))}), " + ", ".join(cells) + ")")
+
+    def construct(self):
+        self.title("Runtime per call: eager vs torch.compile")
+        grey = lambda v: f'#text(fill: rgb("{GREY}"))[{v}]'
+        eager = self.DECODE["eager"][1]
+        decode = self.table(["mode", "CPU launch (µs)", "total (µs)", "vs eager"],
+                            [(m, launch, total, grey(f"{eager / total:.2f}×"))
+                             for m, (launch, total) in self.DECODE.items()])
+        eager = self.PREFILL["eager"]
+        prefill = self.table(["mode", "total (ms)", "vs eager"],
+                             [(m, f"{t:.1f}", grey(f"{eager / t:.2f}×")) for m, t in self.PREFILL.items()])
+        heads = ["*1 token* (decode)", f"*{SwiGLUBlock.PREFILL} tokens* (prefill)"]
+        block = typst("#grid(columns: 2, column-gutter: 2em, row-gutter: 0.8em, align: center, "
+                      + ", ".join(f"[{h}]" for h in heads) + ", " + decode + ", " + prefill + ")", size=SMALL - 3)
+        block.move_to(R.body.center + 0.2 * UP)
+        note = typst(r"#align(center)[wall clock per call, profiler off, a sync after each call; CPU launch: time until model(x) returns \ median of 200 (decode) / 50 (prefill) calls, RTX 4090]", size=SMALL - 4,
+                     color=GREY).next_to(block, DOWN, buff=0.5)
+        self.reveal(block, note, anim=FadeIn)
 
 
 class Roofline(Deck):
@@ -647,5 +722,97 @@ class GemmTiles(Deck):
                     replace=counter["mob"], anim=FadeIn)
 
 
-SLIDES = order(SwiGLUCode, SwiGLUBlock, TorchVsNcu, Aten, DecodeTrace, DecodeTraceCompiled, DecodeTraceReduceOverhead,
-               DecodeTraceMaxAutotune, DecodeSummary, PrefillTrace, Roofline, MatmulTiles, GemmTiles)
+class RTX4090(Deck):
+    """The RTX 4090 (AD102, Ada) as a schematic, data flowing left to right: DRAM -> L2 -> 128 SMs, one SM opened
+    up: its L1 / shared memory feeding four partitions, each with a register file, 32 FP32 CUDA cores and a tensor
+    core. Sizes from ncu's device attributes (128 SMs, 72 MiB L2, 100 KB shared per SM) and NVIDIA's Ada whitepaper
+    (256 KB registers and 128 KB L1 per SM). Bandwidths and peaks at the 2.52 GHz boost clock: DRAM 1008 GB/s
+    (384-bit GDDR6X at 21 Gb/s); shared memory 128 B/clk per SM; tensor 65536 bf16 FLOP/clk (ncu's peak_sustained),
+    FP32 2 x 16384 FLOP/clk. The L2 figure is measured (a 24 MB -> 24 MB copy that stays in L2, Dec 2); a 1 GB copy
+    through DRAM reaches 864 GB/s. The roofline slide uses ncu's base-clock lock (2.23 GHz) instead."""
+
+    theme = THEME
+    DRAM, L2, SM, L1 = "#DCE5EF", "#D3E6D8", "#F3E3C3", "#E6DAF0"
+    REGS, CORES, TENSOR = "#F4CFC4", "#1F6FD1", "#76B900"
+    TOP, BOTTOM = 2.25, -2.75  # the drawing's vertical extent
+
+    def box(self, x0, x1, y0, y1, fill, edge=None, width=1.5):
+        return Rectangle(width=x1 - x0, height=y1 - y0, fill_color=fill, fill_opacity=1,
+                         stroke_width=width if edge else 0, color=edge or fill).move_to([(x0 + x1) / 2, (y0 + y1) / 2, 0])
+
+    def arrow(self, a, b, label, above=True):
+        arrow = Arrow(np.array(a, float), np.array(b, float), buff=0, stroke_width=2.5, tip_length=0.13, color=BLACK)
+        label = typst(label, size=SMALL - 4).next_to(arrow, UP if above else DOWN, buff=0.08)
+        return VGroup(arrow, label)
+
+    def named(self, x0, x1, fill, name, size):
+        """A tall box over the drawing's height with its name and size in the middle."""
+        box = self.box(x0, x1, self.BOTTOM, self.TOP, fill)
+        words = VGroup(typst(f"*{name}*", size=SMALL - 2), typst(f"#align(center)[{size}]", size=SMALL - 4)).arrange(DOWN, buff=0.08)
+        return VGroup(box, words.move_to(box))
+
+    def partition(self, x0, x1, y0, y1):
+        """One of an SM's four partitions: its registers on top, feeding 32 CUDA cores and a tensor core."""
+        frame = self.box(x0, x1, y0, y1, WHITE, edge=GREY, width=1)
+        regs = self.box(x0 + 0.1, x1 - 0.1, y1 - 0.4, y1 - 0.08, self.REGS)
+        regs_text = typst("registers 64 KB", size=SMALL - 6).move_to(regs)
+        mid = y0 + 0.72  # the cores' and the tensor core's centre height
+        size, gap = 0.085, 0.03  # 32 CUDA cores as a 4 x 8 grid of squares
+        cores = VGroup(*(self.box(0, size, 0, size, self.CORES).move_to([c * (size + gap), -r * (size + gap), 0])
+                         for r in range(4) for c in range(8)))
+        cores.move_to([x0 + 0.2 + cores.width / 2, mid, 0])
+        tensor = self.box(0, 0.42, 0, 0.42, self.TENSOR).move_to([x1 - 0.55, mid, 0])
+        names = VGroup(*(typst(f"#align(center)[{name}]", size=SMALL - 7).move_to([x, y0 + 0.27, 0])
+                         for name, x in [(r"32 FP32 \ cores", cores.get_center()[0]),
+                                         (r"tensor \ core", tensor.get_center()[0])]))
+        feed = VGroup(*(Arrow([x, regs.get_bottom()[1] - 0.02, 0], [x, top + 0.03, 0], buff=0, stroke_width=1.5,
+                              tip_length=0.08, color=BLACK)
+                        for x, top in [(cores.get_center()[0], cores.get_top()[1]),
+                                       (tensor.get_center()[0], tensor.get_top()[1])]))
+        return VGroup(frame, regs, regs_text, cores, tensor, names, feed)
+
+    def construct(self):
+        self.title("RTX 4090: memory hierarchy and compute")
+        dram = self.named(-6.75, -5.15, self.DRAM, "DRAM", "24 GB \\ GDDR6X")
+        l2 = self.named(-3.9, -2.75, self.L2, "L2", "72 MB")
+
+        # the 128 SMs as an 8 x 16 grid, the top right one opened up on the right
+        side, gap = 0.235, 0.075
+        grid = VGroup(*(self.box(0, side, 0, side, self.SM).move_to([c * (side + gap), -r * (side + gap), 0])
+                        for r in range(16) for c in range(8)))
+        grid.move_to([-0.6, (self.TOP + self.BOTTOM) / 2 - 0.1, 0])
+        mark = self.box(0, side, 0, side, self.SM, edge=BLACK, width=2).move_to(grid[7])
+        sms = typst("*128 SMs*", size=SMALL - 2).next_to(grid, UP, buff=0.12)
+
+        x0, x1 = 1.75, 6.75  # one SM, opened up
+        sm = self.box(x0, x1, self.BOTTOM, self.TOP, "#FBF5EA", edge=BLACK, width=1.5)
+        sm_name = typst("*one SM*", size=SMALL - 4).next_to(sm, UP, buff=0.08).align_to(sm, LEFT)
+        zoom = VGroup(DashedLine(mark.get_corner(UR), sm.get_corner(UL), color=GREY, stroke_width=1),
+                      DashedLine(mark.get_corner(DR), sm.get_corner(DL), color=GREY, stroke_width=1))
+        l1 = self.box(x0 + 0.2, x1 - 0.2, self.TOP - 0.85, self.TOP - 0.2, self.L1)
+        l1_text = typst("#align(center)[*L1 / shared memory* 128 KB \\ (up to 100 KB shared)]", size=SMALL - 5).move_to(l1)
+        py = [self.BOTTOM + 0.15, (self.BOTTOM + self.TOP - 1.5) / 2, self.TOP - 1.5]  # partitions' rows
+        px = [x0 + 0.2, (x0 + x1) / 2, x1 - 0.2]  # and columns
+        parts = VGroup(*(self.partition(px[c] + (0.06 if c else 0), px[c + 1] - (0 if c else 0.06),
+                                        py[r] + (0.06 if r else 0), py[r + 1] - (0 if r else 0.06))
+                         for r in range(2) for c in range(2)))
+        mx = (x0 + x1) / 2
+        l1_feed = Arrow([mx, l1.get_bottom()[1], 0], [mx, py[2] + 0.02, 0], buff=0, stroke_width=2.5, tip_length=0.13,
+                        color=BLACK)
+        l1_rate = typst("128 B/clk per SM \\ (41 TB/s in all)", size=SMALL - 6).next_to(l1_feed, RIGHT, buff=0.1)
+
+        y = (self.TOP + self.BOTTOM) / 2
+        dram_l2 = self.arrow([-5.1, y, 0], [-3.95, y, 0], "1008 GB/s")
+        l2_sm = self.arrow([-2.7, y, 0], [grid.get_left()[0] - 0.1, y, 0], "≈ 3.3 TB/s \\*")
+
+        note = typst("peaks at 2.52 GHz: tensor cores 165 TFLOP/s (bf16 in, fp32 accumulate), CUDA cores 82.6 TFLOP/s "
+                     "(fp32); in all 32 MB of registers and 16 MB of L1 \\ "
+                     "\\* measured: a copy that stays in L2 (a copy through DRAM reaches 864 GB/s)",
+                     size=SMALL - 6, color=GREY)
+        note.move_to([0, R.body.y0 + 0.15, 0])
+        self.reveal(dram, l2, dram_l2, grid, mark, sms, l2_sm, anim=FadeIn)
+        self.reveal(zoom, sm, sm_name, l1, l1_text, l1_feed, l1_rate, parts, note, anim=FadeIn)
+
+SLIDES = order(SwiGLUCode, SwiGLUBlock, TorchVsNcu, Aten, DecodeTrace, TorchCompile, DecodeTraceCompiled, DecodeTraceReduceOverhead,
+               DecodeTraceMaxAutotune, DecodeSummary, PrefillTrace, CompileRuntimes, Roofline, MatmulTiles, GemmTiles,
+               RTX4090)
