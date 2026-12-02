@@ -208,6 +208,17 @@ class TorchVsNcu(Deck):
         self.reveal(grid, anim=FadeIn)
 
 
+class Aten(Deck):
+    """A screenshot of PyTorch's C++ docs, "ATen: Tensor Library": the aten:: ops in the traces that follow come
+    from ATen. One step."""
+
+    theme = THEME
+
+    def construct(self):
+        self.title("ATen: PyTorch's tensor library")
+        self.reveal(image("images/aten.png", R.body, fit="contain"), anim=FadeIn)
+
+
 class DecodeTrace(Deck):
     """torch.profiler's trace of one eager decode forward (profile_ffn.py torch --case decode, the traced step after
     two warm-up steps): CPU ops and launches on the host, the kernels on the GPU's stream. Zoomable in the player."""
@@ -319,14 +330,16 @@ class Roofline(Deck):
             xt = x[x >= fp32 / bw]
             ax.plot(xt, np.minimum(bw * xt, tc), color=self.ROOF, lw=2)
             ax.text(8e3, tc * 1.9, f"bf16 tensor cores: {tc:.0f} TFLOP/s", **label)
-        with ax.group() as points:
-            for (tokens, t, nbytes, flops), color in zip(self.CASES, (self.DECODE_COLOR, self.PREFILL_COLOR)):
-                ideal, measured = self.ideal_ai(tokens), flops / nbytes
-                achieved = flops / t / 1e12
-                # at the measured AI, up from the measured FLOP/s to the roof; across to the ideal AI
-                ax.plot([measured, measured], [achieved, self.roof(measured, tokens > 1)], color=color, lw=3)
-                ax.plot([measured, ideal], [achieved, achieved], color=color, lw=3)
+        dots = []
+        for (tokens, t, nbytes, flops), color in zip(self.CASES, (self.DECODE_COLOR, self.PREFILL_COLOR)):
+            measured, achieved = flops / nbytes, flops / t / 1e12
+            with ax.group() as dot:  # (measured AI, measured FLOP/s)
                 ax.plot([measured], [achieved], "o", color=color, ms=5)
+            dots.append(dot)
+        tokens, t, nbytes, flops = self.CASES[1]
+        achieved = flops / t / 1e12
+        with ax.group() as prefill_line:  # prefill: from the measured AI across to the predicted (ideal) one
+            ax.plot([flops / nbytes, self.ideal_ai(tokens)], [achieved, achieved], color=self.PREFILL_COLOR, lw=3)
         # the bandwidth roof's label, along its slope
         a, b = ax.coords_to_point(0.3, 0.3 * bw), ax.coords_to_point(3, 3 * bw)
         slope = text(f"DRAM: {self.BANDWIDTH / 1e9:.0f} GB/s", size=SMALL - 4, color=BLACK)
@@ -338,12 +351,15 @@ class Roofline(Deck):
         for part, edge in ((0, UP), (1, UP), (2, UP)):  # names, matmuls and AIs on common lines
             drawings[1][part].align_to(drawings[0][part], edge)
         drawings.move_to(right.point(UP), aligned_edge=UP).shift(0.3 * DOWN)
-        legend = typst(f'#text(fill: rgb("{GREY}"))[dot: measured, at the measured AI \\ '
-                       f'vertical: up to the roof \\ horizontal: to the ideal AI]', size=SMALL - 4)
+        legend = text("dot: (measured AI, measured FLOP/s)", size=SMALL - 4, color=GREY)
         legend.next_to(drawings, DOWN, buff=0.6).align_to(drawings, LEFT)
+        question = text("what about (predicted AI, measured FLOP/s)?", size=SMALL - 4, color=GREY)
+        question.next_to(legend, DOWN, buff=0.2).align_to(legend, LEFT)
 
         self.reveal(ax, cuda_roof, tensor_roof, slope, drawings)
-        self.reveal(points, legend, anim=FadeIn)
+        self.reveal(dots[0], legend, anim=FadeIn)
+        self.reveal(dots[1], anim=FadeIn)
+        self.reveal(prefill_line, question, anim=FadeIn)
 
 
 class DecodeSummary(Deck):
@@ -374,7 +390,7 @@ class DecodeSummary(Deck):
                 cells.append("table.cell(colspan: 2)[eager]")
             else:
                 if k == 1:
-                    cells.append(f"table.cell(rowspan: {len(self.MODES) - 1}, align: horizon)[compiled]")
+                    cells.append(f"table.cell(rowspan: {len(self.MODES) - 1}, align: top)[compiled]")
                 cells.append(f'[#text(fill: rgb("{GREY}"))[{mode}]]')
             cells += [f"[{step:.0f}]", f"[{kernel:.0f}]", f'[#text(fill: rgb("{GREY}"))[{step - kernel:.0f}]]', f"[{n}]"]
         cells.append("table.hline(stroke: 0.8pt)")
@@ -385,16 +401,23 @@ class DecodeSummary(Deck):
 
 
 class MatmulTiles(Deck):
-    """The prefill matmul on its own, to scale and placed as on the next slide: C = x W^T, x [T, d] = [16384, 5120],
-    W^T [d, h] = [5120, 16384], C [T, h] = [16384, 16384]. Steps: the full shapes, FLOPs and bytes; one tile, which is
-    one thread block: a 64 x 128 block of C (cuBLAS's ampere_bf16_s1688gemm_bf16_64x128...), which needs a 64-row
-    strip of x and a 128-column strip of W^T, walked over d in chunks (32 assumed: two stages of (64 + 128) x 32 bf16
-    fit the block's 32 KB of shared memory, launch__shared_mem_per_block_static; the kernel name does not say),
-    zoomed in to scale except for d's length; the tile count (256 x 128 = 32768, two blocks per SM at a time:
-    launch__occupancy_limit_registers = 2) and the next slide's schematic grid, each drawn tile 32 x 32 real ones."""
+    """The prefill matmul C = x W^T on its own, to scale and placed as on the next slide: x [T, d] = [16384, 5120],
+    W^T [d, h] = [5120, 16384], C [T, h] = [16384, 16384]. "Tile" always means the real thing: 64 x 128 of C, one
+    thread block (cuBLAS's ampere_bf16_s1688gemm_bf16_64x128...). There are 256 x 128 = 32768 of them, far too small
+    to draw in C, so the slide zooms twice:
+      C, cut by a grey grid into 16 x 8 cells of 16 x 16 tiles: 256 tiles, as many as run at once (two blocks per
+        SM, launch__occupancy_limit_registers = 2, on 128 SMs); one cell (top right) is zoomed into, all 256 tiles
+        drawn;
+      one of those tiles is zoomed into once more: it reads 64 rows of x and 128 columns of W^T, walking d in chunks
+        of 32 (assumed: two stages of (64 + 128) x 32 bf16 fit the block's 32 KB of shared memory,
+        launch__shared_mem_per_block_static; the kernel name does not say), d's length not to scale.
+    Steps: the shapes; the grid and the zoomed cell with its 256 tiles; one tile; its chunks, with the rows of x
+    and columns of W^T they come from drawn to scale on the left; the text."""
 
     theme = THEME
     SIDE = 3.6
+    TM, TN, KC = 64, 128, 32  # a tile's rows (T) and columns (h); a d chunk
+    GROUP = 16  # tiles per cell, each way
 
     def construct(self):
         self.title("The prefill matmul: shapes and tiles")
@@ -402,336 +425,227 @@ class MatmulTiles(Deck):
         T, d, h = 16384, MODEL_DIM, HIDDEN_DIM
         small = SMALL - 4
         pink, light_pink, dark, light = GemmTiles.X_DARK, GemmTiles.X_LIGHT, GemmTiles.W_DARK, GemmTiles.W_LIGHT
+        tile_fill = GemmTiles.C_DONE
         x0, y0 = -3.95 - S * (1 + r) / 2, -0.2 - S * (1 + r) / 2  # as the next slide's diagram
+        cx, ctop = x0 + r * S, y0 + S  # C's left edge and top
 
-        def block(x, y, w, hgt, fill, stroke=WHITE, sw=1.5):
-            return Rectangle(width=w, height=hgt, fill_color=fill, fill_opacity=1, color=stroke,
+        def block(x, y, w, hgt, fill, stroke=WHITE, sw=1.5, opacity=1.0):
+            """A rectangle by its lower-left corner."""
+            return Rectangle(width=w, height=hgt, fill_color=fill, fill_opacity=opacity, color=stroke,
                              stroke_width=sw).move_to([x + w / 2, y + hgt / 2, 0])
 
+        def dashed(a, b):
+            return DashedLine(np.array(a, float), np.array(b, float), color=GREY, stroke_width=1.2)
+
+        # 1. the shapes
         xm = block(x0, y0, r * S, S, light_pink)
-        wm = block(x0 + r * S, y0 + S, S, r * S, light)
-        cm = block(x0 + r * S, y0, S, S, WHITE, stroke=GREY, sw=1)
+        wm = block(cx, ctop, S, r * S, light)
+        cm = block(cx, y0, S, S, WHITE, stroke=GREY, sw=1)
 
         def label(name, shape, mob, direction, buff=0.12):
             lines = VGroup(typst(name, size=small), text(shape, size=small - 2, color=GREY))
             return lines.arrange(DOWN, buff=0.04).next_to(mob, direction, buff=buff)
 
         labels = VGroup(label("$x$: [T, d]", f"[{T}, {d}]", xm, DOWN), label("$C$: [T, h]", f"[{T}, {h}]", cm, DOWN),
-                        label("$W^top$: [d, h]", f"[{d}, {h}]", wm, RIGHT))
-        equation = typst("$C = x W^top$", size=small).move_to([x0 + r * S / 2, y0 + S + r * S / 2, 0])
-        facts = VGroup(
-            text(f"2 T d h = {2 * T * d * h / 1e12:.2f} TFLOP", size=small),
-            text(f"x {2 * T * d / 1e6:.0f} MB, W {2 * d * h / 1e6:.0f} MB, C {2 * T * h / 1e6:.0f} MB (bf16)",
-                 size=small),
-        ).arrange(DOWN, aligned_edge=LEFT, buff=0.15).move_to([0.4, -1.4, 0], aligned_edge=LEFT)
-        self.reveal(xm, wm, cm, labels, equation, facts)
+                        label("$W^top$: [d, h]", f"[{d}, {h}]", wm, UP, buff=0.08))
+        equation = typst("$C = x W^top$", size=small).move_to([x0 + r * S / 2, ctop + r * S / 2, 0])
+        self.reveal(xm, wm, cm, labels, equation)
 
-        # one tile and the bands it reads, drawn enlarged (to scale it is 1/32768 of C, invisible): a band of
-        # x rows and a band of W^T columns, both cut along d into chunks; drawn as the next slide draws C[0, 0]
-        s = S / T  # frame units per row or column, to scale
-        tm, tn = 64, 128
-        cw, ch, kd = S / 4, S / 8, r * S / 4  # drawn tile width and height, drawn chunk length along d
-        tx, ty = x0 + r * S, y0 + S - ch
-        tile = block(tx, ty, cw, ch, GemmTiles.C_DONE, stroke=BLACK, sw=2)
-        x_band = VGroup(*(block(x0 + k * kd, ty, kd, ch, pink) for k in range(4)))
-        w_band = VGroup(*(block(tx, y0 + S + (3 - k) * kd, cw, kd, dark) for k in range(4)))
-        tile_label = text("one tile", size=small - 2).move_to(tile)
+        # 2. C as cells of 16 x 16 tiles; one cell zoomed in, its 256 tiles drawn
+        g = self.GROUP
+        rows, cols = T // (self.TM * g), h // (self.TN * g)  # 16 x 8 cells
+        ch, cw = S / rows, S / cols
+        grid = VGroup(*(Line([cx, y0 + ch * i, 0], [cx + S, y0 + ch * i, 0], color=GREY, stroke_width=1)
+                        for i in range(1, rows)),
+                      *(Line([cx + cw * j, y0, 0], [cx + cw * j, ctop, 0], color=GREY, stroke_width=1)
+                        for j in range(1, cols)))
+        cell = block(cx + S - cw, ctop - ch, cw, ch, WHITE, stroke=BLACK, sw=2, opacity=0)
 
-        # ... and zoomed in, to scale except for d's length: chunks of 32
-        u = 1.2 / tn  # zoom: frame units per row or column
-        kc = 32
-        zx, zy = 3.7, -0.1  # the zoomed tile's centre
-        ztile = Rectangle(width=tn * u, height=tm * u, fill_color=GemmTiles.C_DONE, fill_opacity=1, color=GREY,
-                          stroke_width=1).move_to([zx, zy, 0])
-        gap = 0.08
+        zw, zh = 3.2, 1.6  # the zoomed cell: 16 x 16 tiles, 2048 x 1024 of C
+        zx, zy = 0.6, 0.8  # its lower left
+        tw, th = zw / g, zh / g
+        tiles = VGroup(*(block(zx + j * tw, zy + i * th, tw, th, WHITE, stroke=GREY, sw=0.8)
+                         for i in range(g) for j in range(g)))
+        frame = block(zx, zy, zw, zh, WHITE, stroke=BLACK, sw=2, opacity=0)
+        leads = VGroup(dashed(cell.get_corner(UR), frame.get_corner(UL)),
+                       dashed(cell.get_corner(DR), frame.get_corner(DL)))
+        self.reveal(grid, cell, leads, tiles, frame, anim=FadeIn)
+
+        # 3. one of its tiles, zoomed in once more: the chunks of x and W^T its block walks along d (d not to scale)
+        one = block(zx + zw - tw, zy, tw, th, tile_fill, stroke=BLACK, sw=2.5)
+        u = 0.014  # frame units per row or column
+        kc, gap = self.KC * u, 0.07
+        bw, bh = self.TN * u, self.TM * u
+        bx, by = 6.8 - bw, -3.1  # the zoomed tile's lower left
+        big = block(bx, by, bw, bh, tile_fill, stroke=BLACK, sw=2)
+        link = dashed(one.get_corner(DR), big.get_corner(UL))
         xchunks, wchunks = VGroup(), VGroup()
-        for n, name in enumerate(("1", "2", "3", None, "160")):  # left to right, ending next to the tile
-            cx = ztile.get_left()[0] - gap - (4 - n) * (kc * u + 0.06) - kc * u / 2
-            cy = ztile.get_top()[1] + gap + (4 - n) * (kc * u + 0.06) + kc * u / 2
-            if name is None:
-                xchunks.add(typst("$dots.c$", size=small).move_to([cx, zy, 0]))
-                wchunks.add(typst("$dots.v$", size=small).move_to([zx, cy, 0]))
+        for n in range(5):  # nearest the tile first; the second is the dots
+            ox = bx - (n + 1) * (kc + gap)
+            oy = by + bh + gap + n * (kc + gap)
+            if n == 1:
+                xchunks.add(typst("$dots.c$", size=small).move_to([ox + kc / 2, by + bh / 2, 0]))
+                wchunks.add(typst("$dots.v$", size=small).move_to([bx + bw / 2, oy + kc / 2, 0]))
                 continue
-            xchunks.add(Rectangle(width=kc * u, height=tm * u, fill_color=pink, fill_opacity=1, color=WHITE,
-                                  stroke_width=1).move_to([cx, zy, 0]))
-            wchunks.add(Rectangle(width=tn * u, height=kc * u, fill_color=dark, fill_opacity=1, color=WHITE,
-                                  stroke_width=1).move_to([zx, cy, 0]))
-        zoom_labels = VGroup(
-            text("x chunk: 64 × 32", size=small - 2, color=pink).next_to(xchunks, DOWN, buff=0.12),
-            text("Wᵀ chunk: 32 × 128", size=small - 2, color=dark).next_to(wchunks, RIGHT, buff=0.15),
-            text("C tile: 64 × 128", size=small - 2).next_to(ztile, DOWN, buff=0.12),
+            xchunks.add(block(ox, by, kc, bh, pink, sw=1))
+            wchunks.add(block(bx, oy, bw, kc, dark, sw=1))
+        chunk_labels = VGroup(
+            text(f"{self.TM} × {self.TN}", size=small - 2).next_to(big, DOWN, buff=0.1),
+            text(f"x: {self.TM} × {self.KC}", size=small - 2, color=pink).next_to(xchunks, DOWN, buff=0.1),
+            text(f"Wᵀ: {self.KC} × {self.TN}", size=small - 2, color=dark).next_to(wchunks, UP, buff=0.1),
         )
-        zoom_labels[1].align_to(wchunks, UP)
-        tile_text = VGroup(
-            text("one tile = one thread block on an SM: 64 × 128 of C, reading", size=small),
-            text("64 rows of x and 128 columns of Wᵀ, summed in registers", size=small),
-            text("while walking d = 5120 in chunks", size=small),
-            text("left: enlarged, 4 chunks drawn; right: to scale (×43),", size=small, color=GREY),
-            text("160 chunks of 32 (32: assumed, not in the kernel name)", size=small, color=GREY),
-        ).arrange(DOWN, aligned_edge=LEFT, buff=0.12).move_to([0.4, -1.75, 0], aligned_edge=LEFT)
-        self.reveal(x_band, w_band, tile, tile_label, ztile, xchunks, wchunks, zoom_labels, tile_text,
-                    replace=facts, anim=FadeIn)
+        chunk_labels[1].align_to(chunk_labels[0], DOWN)
+        self.reveal(one, link, big, chunk_labels[0], anim=FadeIn)
 
-        # all tiles, and the next slide's schematic grid: 8 x 4 drawn tiles of 32 x 32 real ones
-        grid = VGroup(*(Line([x0 + r * S, y0 + S * f, 0], [x0 + r * S + S, y0 + S * f, 0], color=BLACK,
-                             stroke_width=1.5) for f in np.arange(1, 8) / 8),
-                      *(Line([x0 + r * S + S * f, y0, 0], [x0 + r * S + S * f, y0 + S, 0], color=BLACK,
-                             stroke_width=1.5) for f in np.arange(1, 4) / 4))
-        count_text = VGroup(
-            text(f"{T // tm} × {h // tn} = {T // tm * h // tn} tiles; 2 per SM at a time (registers),", size=small),
-            text("so 256 of them run at once on the 128 SMs", size=small),
-            text("next slide keeps this drawing: 8 × 4 drawn tiles, each standing", size=small, color=GREY),
-            text("for 32 × 32 real ones; 4 drawn chunks along d, 40 real each", size=small, color=GREY),
-        ).arrange(DOWN, aligned_edge=LEFT, buff=0.12).move_to(tile_text, aligned_edge=UL)
-        self.reveal(grid, count_text, replace=[tile_text, tile_label], anim=FadeIn)
+        # 4. what it reads: its chunks of x and W^T, and on the left, to scale, the 64 rows of x and the 128 columns
+        # of W^T they come from (the tile is the cell's bottom-right one: rows 960-1023, the last 128 columns)
+        s = S / T  # frame units per row or column
+        row0 = (g - 1) * self.TM  # the tile's first row
+        x_rows = block(x0, ctop - (row0 + self.TM) * s, r * S, self.TM * s, pink, stroke=pink, sw=1)
+        w_cols = block(cx + S - self.TN * s, ctop, self.TN * s, r * S, dark, stroke=dark, sw=1)
+        self.reveal(x_rows, w_cols, xchunks, wchunks, chunk_labels[1], chunk_labels[2], anim=FadeIn)
+
+        # 5. the text
+        notes = VGroup(
+            text(f"{T // self.TM * h // self.TN} tiles, one thread block each", size=small),
+            text(f"grey cell: {g} × {g} tiles", size=small, color=GREY),
+            text(f"each walks d in {d // self.KC} chunks of {self.KC}", size=small, color=GREY),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.12).move_to([zx, -0.3, 0], aligned_edge=UL)
+        self.reveal(notes, anim=FadeIn)
 
 
 class GemmTiles(Deck):
-    """How the prefill GEMM C = x W^T ([16384, 5120] x [5120, 16384]) runs, schematically: the matrices sit in DRAM, to
-    scale (x left of C, W^T above it), C cut into 64 x 128 tiles (8 x 4 drawn of 256 x 128); each tile is one thread
-    block on an SM, which walks K in chunks (4 drawn): a chunk of x's row strip and of W^T's column strip go
-    DRAM -> L2 -> the SM's shared memory, the tile accumulates in registers and is written back at the end.
-    Every block on the left is 2D, to scale: an x chunk 2048 tokens x 1280 of K (5.2 MB in bf16), a W^T chunk 1280 of
-    K x 4096 outputs (10.5 MB). L2 is a list, the most recently used chunk on top, one bar per chunk, all equally
-    thick, their length in proportion to the bytes (W twice x); 75 MB holds 14 x chunks or 7 W chunks, what no longer
-    fits falls out at the bottom.
-    Steps: the layout (DRAM, L2, four of the 128 SMs); one tile through its K loop; the whole GEMM from the start,
-    in waves of four tiles (one per SM) down the columns of C, the first wave animated; the other waves, at once;
-    the measured totals of the real kernel (reports/prefill.ncu-rep, W_gate's GEMM:
-    lts__t_sectors_srcunit_tex_op_read.sum x 32 B = 65 GB from L2, dram__bytes_read.sum = 2.45 GB,
-    lts__t_sector_hit_rate.pct = 96.3)."""
+    """One thread block's life, for the tile of MatmulTiles (the cell's bottom-right one: rows 960-1023 of T, the
+    last 128 columns of h), in the same layout: x, W^T and C in DRAM, to scale. The block walks d in 160 chunks of 32
+    (assumed, see MatmulTiles): each step, a 64 x 32 chunk of x and a 32 x 128 chunk of W^T go DRAM -> L2 -> the SM's
+    shared memory, and their product is added to the 64 x 128 tile held in registers. Every load passes through L2,
+    shared by all SMs; whether a chunk is still there for another block depends on everyone's traffic, so L2 is drawn
+    as a pass-through (the previous chunks fade). At the end the tile is written back to C.
+    Steps: the layout; the first three chunks; the other 157 at once; the write-back."""
 
     theme = THEME
     X_LIGHT, X_DARK = "#F6C9D8", "#E0457B"  # x, the prefill activation (pink, as on the roofline)
     W_LIGHT, W_DARK = "#D5D5D5", "#4A4A4A"  # W, dark grey
     C_DONE = "#F08DAF"
-    ROWS, COLS, KS = 8, 4, 4  # tiles of C drawn (rows over T, columns over 16384 outputs), chunks of K drawn
-    SMS = 4
-    L2_UNITS = 14  # 75 MB in x chunks of 5.2 MB; a W chunk takes two
-    SIDE = 3.6  # C's side
-    LINE = 1.5
+    SIDE = 3.6  # C's side, as on MatmulTiles
+    TM, TN, KC = 64, 128, 32
+    ROW0 = 15 * 64  # the tile's first row (MatmulTiles: the bottom-right tile of the top-right cell)
 
-    def rect(self, width, height, center, fill, opacity=1.0, stroke=WHITE, stroke_width=None):
-        return Rectangle(width=width, height=height, fill_color=fill, fill_opacity=opacity, color=stroke,
-                         stroke_width=self.LINE if stroke_width is None else stroke_width).move_to(center)
+    def block(self, x, y, w, hgt, fill, stroke=WHITE, sw=1.0, opacity=1.0):
+        """A rectangle by its lower-left corner."""
+        return Rectangle(width=w, height=hgt, fill_color=fill, fill_opacity=opacity, color=stroke,
+                         stroke_width=sw).move_to([x + w / 2, y + hgt / 2, 0])
 
-    def arrow(self, start, end):
-        return Arrow(np.array(start, float), np.array(end, float), buff=0, stroke_width=2.5, tip_length=0.13,
-                     color=BLACK, max_tip_length_to_length_ratio=0.5)
+    def arrow(self, a, b):
+        return Arrow(np.array(a, float), np.array(b, float), buff=0, stroke_width=2.5, tip_length=0.13, color=BLACK)
 
     def construct(self):
-        self.title("GEMM: tiles through DRAM, L2 and the SMs")
+        self.title("One thread block: walk d, accumulate, write back")
         S, r = self.SIDE, MODEL_DIM / HIDDEN_DIM
+        T, d = 16384, MODEL_DIM
         small = SMALL - 4
+        n_chunks = d // self.KC
+        x0, y0 = -3.95 - S * (1 + r) / 2, -0.2 - S * (1 + r) / 2  # as MatmulTiles
+        cx, ctop = x0 + r * S, y0 + S
+        s = S / T  # frame units per row or column
 
-        # DRAM, with the three matrices
-        dram = Rectangle(width=5.6, height=5.75, color=GREY, stroke_width=1.5).move_to([-3.95, -0.425, 0])
-        dram_label = text("DRAM: 24 GB, 983 GB/s", size=small, color=GREY)
-        dram_label.move_to(dram.get_corner(DL) + [0.15, 0.25, 0], aligned_edge=DL)
-        x0, y0 = -3.95 - S * (1 + r) / 2, -0.2 - S * (1 + r) / 2  # the diagram's lower left
-        xw, xh = r * S / self.KS, S / self.ROWS  # a chunk of x: K across, T down
-        cw, ch = S / self.COLS, S / self.ROWS  # a tile of C
-        wh = r * S / self.KS  # a chunk of W^T: K down
-        X = [[self.rect(xw, xh, [x0 + (k + 0.5) * xw, y0 + S - (i + 0.5) * xh, 0], self.X_LIGHT)
-              for k in range(self.KS)] for i in range(self.ROWS)]
-        W = [[self.rect(cw, wh, [x0 + r * S + (j + 0.5) * cw, y0 + S + r * S - (k + 0.5) * wh, 0], self.W_LIGHT)
-              for j in range(self.COLS)] for k in range(self.KS)]
-        C = [[self.rect(cw, ch, [x0 + r * S + (j + 0.5) * cw, y0 + S - (i + 0.5) * ch, 0], WHITE, stroke=GREY,
-                        stroke_width=1) for j in range(self.COLS)] for i in range(self.ROWS)]
-        corner = [x0 + r * S / 2, y0 + S + r * S / 2, 0]
-        equation = typst("$C = x W^top$", size=small).move_to(corner)
-        x_label = typst("$x$", size=small, color=self.X_DARK).next_to(VGroup(*X[self.ROWS // 2]), LEFT, buff=0.1)
+        # DRAM, with x, W^T and C as on the previous slide, and the tile's rows of x and columns of W^T
+        hbm = Rectangle(width=5.6, height=5.75, color=GREY, stroke_width=1.5).move_to([-3.95, -0.425, 0])
+        hbm_label = text("DRAM", size=small, color=GREY).move_to(hbm.get_corner(DL) + [0.15, 0.2, 0], aligned_edge=DL)
+        xm = self.block(x0, y0, r * S, S, self.X_LIGHT, sw=0)
+        wm = self.block(cx, ctop, S, r * S, self.W_LIGHT, sw=0)
+        cm = self.block(cx, y0, S, S, WHITE, stroke=GREY)
+        names = VGroup(typst("$x$", size=small).next_to(xm, LEFT, buff=0.08),
+                       typst("$W^top$", size=small).next_to(wm, LEFT, buff=0.12),
+                       typst("$C$", size=small).move_to(cm))
+        ty = ctop - self.ROW0 * s  # the tile's top
+        x_rows = self.block(x0, ty - self.TM * s, r * S, self.TM * s, self.X_DARK, stroke=self.X_DARK)
+        w_cols = self.block(cx + S - self.TN * s, ctop, self.TN * s, r * S, self.W_DARK, stroke=self.W_DARK)
+        c_tile = self.block(cx + S - self.TN * s, ty - self.TM * s, self.TN * s, self.TM * s, self.C_DONE,
+                            stroke=self.C_DONE, sw=1.5)
 
-        # L2: a stack of chunks, most recently used on top, to scale
-        l2 = Rectangle(width=2.3, height=3.0, color=GREY, stroke_width=1.5).move_to([0.55, 0.4, 0])
-        l2_label = text("L2: 75 MB", size=small, color=GREY).next_to(l2.get_top(), DOWN, buff=0.12)
-        top, pitch, length = 1.5, 2.45 / self.L2_UNITS, 0.85  # a row per chunk; an x chunk's bar length
-        stack = []  # [key, units, mobject or None], most recently used first
+        # L2 and the SM: shared memory for one chunk of each, the tile in registers
+        u = 0.013  # frame units per row or column, for the chunks and the tile
+        kc, tw, th = self.KC * u, self.TN * u, self.TM * u
+        l2 = Rectangle(width=2.6, height=2.6, color=GREY, stroke_width=1.5).move_to([0.55, 0.3, 0])
+        l2_label = text("L2 (all SMs)", size=small, color=GREY).next_to(l2, UP, buff=0.1)
+        lx, ly = l2.get_center()[0] - tw / 2, l2.get_bottom()[1] + 0.4  # the chunks' lower left in L2
+        sm = Rectangle(width=3.9, height=3.4, color=GREY, stroke_width=1.5).move_to([4.95, 0.3, 0])
+        sm_label = text("one SM", size=small, color=GREY).next_to(sm, UP, buff=0.1)
+        ax, ay = 6.6 - tw, -1.0  # the accumulator's lower left
+        acc = self.block(ax, ay, tw, th, self.C_DONE, stroke=GREY, opacity=0)
+        xs_slot = self.block(ax - 0.15 - kc, ay, kc, th, WHITE, stroke=GREY, opacity=0)
+        ws_slot = self.block(ax, ay + th + 0.15, tw, kc, WHITE, stroke=GREY, opacity=0)
+        sm_notes = VGroup(text("shared memory", size=small - 4, color=GREY).next_to(ws_slot, UP, buff=0.1),
+                          text("registers", size=small - 4, color=GREY).next_to(acc, DOWN, buff=0.1))
+        arrows = VGroup(self.arrow([hbm.get_right()[0], 0.3, 0], [l2.get_left()[0], 0.3, 0]),
+                        self.arrow([l2.get_right()[0], 0.3, 0], [sm.get_left()[0], 0.3, 0]))
+        self.reveal(hbm, hbm_label, xm, wm, cm, names, x_rows, w_cols, l2, l2_label, sm, sm_label,
+                    xs_slot, ws_slot, acc, sm_notes, arrows)
 
-        def units(key):
-            return 1 if key[0] == "x" else 2
+        counter = {"mob": None}
 
-        def chip(index):
-            """The bar of stack[index] at its row: all bars equally thick, their length in proportion to their
-            bytes (a W chunk twice an x chunk)."""
-            key = stack[index][0]
-            bar = self.rect(units(key) * length, 0.8 * pitch, ORIGIN, self.X_DARK if key[0] == "x" else self.W_DARK,
-                            stroke_width=0)
-            return bar.move_to([-0.3, top - (index + 0.5) * pitch, 0], aligned_edge=LEFT)
-
-        gauge = {"mob": None}
-
-        def show_fill():
-            """L2's occupancy, at its bottom."""
-            used = sum(5.24 * e[1] for e in stack)
-            new = text(f"{used:.0f} of 75 MB used", size=small - 4, color=GREY)
-            new.next_to(l2.get_bottom(), UP, buff=0.1)
-            if gauge["mob"] is not None:
-                self.remove(gauge["mob"])
-            gauge["mob"] = new
+        def show_count(k):
+            new = text(f"chunk {k} of {n_chunks}", size=small).next_to(sm, DOWN, buff=0.25)
+            if counter["mob"] is not None:
+                self.remove(counter["mob"])
+            counter["mob"] = new
             self.add(new)
 
-        def request(keys, animate=True):
-            """Bring keys (in order of use) into L2. Returns the animations (misses fly in from DRAM, the stack
-            re-sorts, what no longer fits fades out) and the number of misses."""
-            misses = 0
-            for key in keys:
-                entry = next((e for e in stack if e[0] == key), None)
-                if entry is not None:
-                    stack.remove(entry)
-                else:
-                    misses += 1
-                    source = None
-                    if animate:
-                        kind, a, b = key
-                        cell = X[a][b] if kind == "x" else W[a][b]
-                        source = cell.copy().set_fill(self.X_DARK if kind == "x" else self.W_DARK)
-                        self.add(source)
-                    entry = [key, units(key), source]
-                stack.insert(0, entry)
-            evicted = []
-            while sum(e[1] for e in stack) > self.L2_UNITS:
-                evicted.append(stack.pop())
-            anims = []
-            for e in evicted:
-                if e[2] is not None:
-                    (anims.append(FadeOut(e[2])) if animate else self.remove(e[2]))
-            if animate:
-                anims += [Transform(e[2], chip(n)) for n, e in enumerate(stack)]
-            return anims, misses
+        def marks(k):
+            """Markers at chunk k along d: on x's rows (left to right) and W^T's columns (top to bottom)."""
+            f = (k + 0.5) / n_chunks
+            mx = Rectangle(width=0.09, height=0.09, color=BLACK, stroke_width=2).move_to(
+                [x0 + f * r * S, ty - self.TM * s / 2, 0])
+            mw = Rectangle(width=0.09, height=0.09, color=BLACK, stroke_width=2).move_to(
+                [cx + S - self.TN * s / 2, ctop + r * S - f * r * S, 0])
+            return VGroup(mx, mw)
 
-        # the SMs: each a small matmul, chunks in shared memory, the tile in registers
-        sms = []
-        for s in range(self.SMS):
-            cy = 2.45 - 0.525 - s * 1.17
-            box = Rectangle(width=3.65, height=1.05, color=GREY, stroke_width=1.5).move_to([4.925, cy, 0])
-            acc = self.rect(1.2, 0.6, [5.35, cy - 0.12, 0], self.C_DONE, opacity=0, stroke=GREY, stroke_width=1)
-            xs = self.rect(0.22, 0.6, [4.56, cy - 0.12, 0], WHITE, opacity=0, stroke=GREY, stroke_width=1)
-            ws = self.rect(1.2, 0.2, [5.35, cy + 0.36, 0], WHITE, opacity=0, stroke=GREY, stroke_width=1)
-            name = text(f"SM {s + 1}", size=small, color=GREY).move_to([3.55, cy, 0])
-            sms.append(dict(box=box, acc=acc, xs=xs, ws=ws, name=name, x=None, w=None))
-        notes = VGroup(text("smem", size=small - 4, color=GREY).next_to(sms[0]["ws"], RIGHT, buff=0.12),
-                       text("regs", size=small - 4, color=GREY).next_to(sms[0]["acc"], RIGHT, buff=0.12))
-        more = text("(4 of 128 SMs)", size=small - 4, color=GREY).next_to(sms[-1]["box"], DOWN, buff=0.08)
-        more.align_to(sms[-1]["box"], RIGHT)
-        arrows = VGroup(self.arrow([dram.get_right()[0], 0.4, 0], [l2.get_left()[0], 0.4, 0]),
-                        *(self.arrow([l2.get_right()[0], 0.4 + 0.3 * (1.5 - s), 0], sm["box"].get_left())
-                          for s, sm in enumerate(sms)))
+        held = {"l2": None, "smem": None}
 
-        self.reveal(dram, dram_label, *(c for row in X for c in row), *(c for row in W for c in row),
-                    *(c for row in C for c in row), equation, x_label, l2, l2_label, notes, more, arrows,
-                    *(m for sm in sms for m in (sm["box"], sm["acc"], sm["xs"], sm["ws"], sm["name"])))
+        def chunk(k, run=1.0):
+            """Chunk k: HBM -> L2 -> shared memory; the tile in registers grows."""
+            m = marks(k)
+            xc = self.block(lx, ly, kc, th, self.X_DARK, sw=1)
+            wc = self.block(lx, ly + th + 0.15, tw, kc, self.W_DARK, sw=1)
+            src = VGroup(self.block(0, 0, kc, th, self.X_DARK, sw=1).scale(0.15).move_to(m[0]),
+                         self.block(0, 0, tw, kc, self.W_DARK, sw=1).scale(0.15).move_to(m[1]))
+            self.add(m, src)
+            out = [FadeOut(held["l2"])] if held["l2"] is not None else []
+            self.play(Transform(src[0], xc), Transform(src[1], wc), *out, run_time=0.4 * run)
+            held["l2"] = src
+            inner = VGroup(self.block(0, 0, kc, th, self.X_DARK, sw=1).move_to(xs_slot),
+                           self.block(0, 0, tw, kc, self.W_DARK, sw=1).move_to(ws_slot))
+            moving = src.copy()
+            self.add(moving)
+            out = [FadeOut(held["smem"])] if held["smem"] is not None else []
+            self.play(Transform(moving, inner), *out, run_time=0.4 * run)
+            held["smem"] = moving
+            show_count(k + 1)
+            self.play(Transform(acc, acc.copy().set_fill(opacity=0.12 * (k + 1))), FadeOut(m), run_time=0.3 * run)
 
-        def slot_fill(slot, key):
-            return slot.copy().set_fill(self.X_DARK if key[0] == "x" else self.W_DARK, opacity=1).set_stroke(
-                WHITE, width=self.LINE)
-
-        counts = dict(dram=0, l2=0)
-
-        def chunk_step(tiles, k):
-            """K chunk k for these tiles, one per SM: DRAM -> L2, L2 -> the SMs' shared memory, accumulate."""
-            keys = [key for i, j in tiles for key in (("x", i, k), ("w", k, j))]
-            anims, misses = request(keys)
-            self.play(*anims, run_time=0.45)
-            show_fill()
-            counts["dram"] += misses
-            moves = []
-            for s, (i, j) in enumerate(tiles):
-                sm = sms[s]
-                for key, slot in ((("x", i, k), "xs"), (("w", k, j), "ws")):
-                    held = next(e for e in stack if e[0] == key)[2].copy()
-                    self.add(held)
-                    moves.append(Transform(held, slot_fill(sm[slot], key)))
-                    if sm[slot[0]] is not None:
-                        moves.append(FadeOut(sm[slot[0]]))
-                    sm[slot[0]] = held
-            counts["l2"] += len(keys)
-            self.play(*moves, run_time=0.45)
-            self.play(*(Transform(sms[s]["acc"], sms[s]["acc"].copy().set_fill(self.C_DONE,
-                                                                                 opacity=(k + 1) / self.KS))
-                        for s in range(len(tiles))), run_time=0.25)
-
-        def write_back(tiles):
-            results, anims = [], []
-            for s, (i, j) in enumerate(tiles):
-                res = sms[s]["acc"].copy()
-                self.add(res)
-                results.append(res)
-                anims += [Transform(res, C[i][j].copy().set_fill(self.C_DONE, opacity=1)),
-                          Transform(sms[s]["acc"], sms[s]["acc"].copy().set_fill(opacity=0))]
-            self.play(*anims, run_time=0.6)
-            return results
-
-        # one tile: C[0, 0] on SM 1
-        frames = VGroup(*(Rectangle(width=m.width, height=m.height, color=BLACK, stroke_width=3).move_to(m)
-                          for m in (VGroup(*X[0]), VGroup(*(W[k][0] for k in range(self.KS))), C[0][0])))
-        caption = VGroup(text("one tile: 64 × 128 outputs; K walked in chunks (4 drawn)", size=small),
-                         text("x chunk 5.2 MB, W chunk 10.5 MB; in L2, bar length ∝ bytes", size=small, color=GREY))
-        caption.arrange(DOWN, aligned_edge=LEFT, buff=0.15).move_to([-0.6, -2.75, 0], aligned_edge=LEFT)
-        self.play(Create(frames), FadeIn(caption), run_time=0.5)
-        for k in range(self.KS):
-            chunk_step([(0, 0)], k)
-        first = write_back([(0, 0)])
+        for k in range(3):
+            chunk(k)
         self.step()
 
-        # the whole GEMM from the start, in waves of four tiles down the columns of C
-        self.play(*(FadeOut(m) for m in (*first, *(e[2] for e in stack), frames, caption)),
-                  *(FadeOut(sms[0][key]) for key in "xw"), run_time=0.4)
-        stack.clear()
-        show_fill()
-        sms[0]["x"] = sms[0]["w"] = None
-        counts.update(dram=0, l2=0)
-
-        def counters():
-            ideal = self.KS * (self.ROWS + self.COLS)
-            return VGroup(
-                text(f"DRAM → L2: {counts['dram']} chunks  (each chunk once: {ideal})", size=small),
-                text(f"L2 → SMs: {counts['l2']} chunks", size=small),
-            ).arrange(DOWN, aligned_edge=LEFT, buff=0.15).move_to([-0.6, -2.75, 0], aligned_edge=LEFT)
-
-        order = [(i, j) for j in range(self.COLS) for i in range(self.ROWS)]
-        waves = [order[w:w + self.SMS] for w in range(0, len(order), self.SMS)]
-        count = counters()
-        self.add(count)
-        for k in range(self.KS):
-            chunk_step(waves[0], k)
-            self.remove(count)
-            count = counters()
-            self.add(count)
-        write_back(waves[0])
+        # the other 157 at once: the markers sweep to the end, the tile fills
+        m0, m1 = marks(3), marks(n_chunks - 1)
+        self.add(m0)
+        self.play(Transform(m0, m1), Transform(acc, acc.copy().set_fill(opacity=1)), run_time=1.5, rate_func=linear)
+        show_count(n_chunks)
+        self.play(FadeOut(m0), FadeOut(held["l2"]), FadeOut(held["smem"]), run_time=0.3)
         self.step()
 
-        # the other waves, at once
-        for wave in waves[1:]:
-            for k in range(self.KS):
-                keys = [key for i, j in wave for key in (("x", i, k), ("w", k, j))]
-                counts["dram"] += request(keys, animate=False)[1]
-                counts["l2"] += len(keys)
-        for e in stack:  # the chips of what L2 holds at the end
-            if e[2] is not None:
-                self.remove(e[2])
-        final = []
-        for n, e in enumerate(stack):
-            e[2] = chip(n)
-            final.append(e[2])
-        for s, (i, j) in enumerate(waves[-1]):  # the SMs hold the last chunks
-            for key, slot in ((("x", i, self.KS - 1), "xs"), (("w", self.KS - 1, j), "ws")):
-                if sms[s][slot[0]] is not None:
-                    self.remove(sms[s][slot[0]])
-                sms[s][slot[0]] = slot_fill(sms[s][slot], key)
-                final.append(sms[s][slot[0]])
-        for i, j in order[self.SMS:]:
-            final.append(C[i][j].copy().set_fill(self.C_DONE, opacity=1))
-        self.remove(count)
-        count = counters()
-        show_fill()
-        self.reveal(*final, count)
+        # write back: the tile goes to C in DRAM (through L2, like every access)
+        back = acc.copy()
+        self.add(back)
+        self.play(Transform(back, c_tile.copy().set_fill(self.C_DONE, opacity=1)),
+                  Transform(acc, acc.copy().set_fill(opacity=0)), run_time=0.8)
+        self.remove(back)
+        mark = Rectangle(width=0.09, height=0.09, color=BLACK, stroke_width=2).move_to(c_tile)
+        self.reveal(c_tile, mark, text("write back: 64 × 128 to C", size=small).next_to(sm, DOWN, buff=0.25),
+                    replace=counter["mob"], anim=FadeIn)
 
-        real = VGroup(
-            text("the real kernel: 32768 tiles; L2 → SMs 65 GB, DRAM → L2 2.45 GB", size=small),
-            text("(96% of L2 reads hit; each input once: 0.34 GB)", size=small, color=GREY),
-        ).arrange(DOWN, aligned_edge=LEFT, buff=0.15).move_to(count, aligned_edge=LEFT)
-        self.reveal(real, replace=count)
 
-SLIDES = order(SwiGLUBlock, SwiGLUCode, TorchVsNcu, DecodeTrace, DecodeTraceCompiled, DecodeTraceReduceOverhead,
+SLIDES = order(SwiGLUCode, SwiGLUBlock, TorchVsNcu, Aten, DecodeTrace, DecodeTraceCompiled, DecodeTraceReduceOverhead,
                DecodeTraceMaxAutotune, DecodeSummary, PrefillTrace, Roofline, MatmulTiles, GemmTiles)
