@@ -457,7 +457,7 @@ class DecodeSummary(Deck):
 
     def construct(self):
         self.title("1 token: total time and GPU kernel time")
-        head = ["total (µs)", "GPU kernels (µs)", "difference (µs)", "kernels"]
+        head = [r"total (µs) \ profiler on", "GPU kernels (µs)", "difference (µs)", "kernels"]
         cells = ["table.hline(stroke: 0.8pt)", "[]", "[]", *(f"[*{h}*]" for h in head), "table.hline(stroke: 0.5pt)"]
         for k, mode in enumerate(self.MODES):
             step, kernel, n = self.times(f"traces/{mode}_1pass/decode.json")
