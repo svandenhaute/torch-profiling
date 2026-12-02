@@ -1,0 +1,114 @@
+Autotune Choices Stats:
+{"num_choices": 22, "num_triton_choices": 21, "best_kernel": "triton_mm_37", "best_kernel_desc": "ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4", "best_time": 15.435775756835938, "best_triton_pos": 0}
+AUTOTUNE mm(16384x5120, 5120x16384)
+strides: [5120, 1], [1, 5120]
+dtypes: torch.bfloat16, torch.bfloat16
+  triton_mm_37 15.4358 ms 100.0% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4
+  triton_mm_34 15.4706 ms 99.8% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4
+  triton_mm_36 15.4836 ms 99.7% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=8
+  triton_mm_30 15.5535 ms 99.2% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4
+  triton_mm_32 15.6119 ms 98.9% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=64, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4
+  triton_mm_38 15.6180 ms 98.8% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=64, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4
+  triton_mm_35 15.6652 ms 98.5% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=8
+  mm 15.8389 ms 97.5% 
+  triton_mm_31 15.8515 ms 97.4% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=8
+  triton_mm_28 17.1735 ms 89.9% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=64, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=8
+SingleProcess AUTOTUNE benchmarking takes 4.5520 seconds and 0.4121 seconds precompiling for 22 choices
+Autotune Choices Stats:
+{"num_choices": 22, "num_triton_choices": 21, "best_kernel": "triton_mm_58", "best_kernel_desc": "ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4", "best_time": 15.458335876464844, "best_triton_pos": 0}
+AUTOTUNE mm(16384x16384, 16384x5120)
+strides: [16384, 1], [1, 16384]
+dtypes: torch.bfloat16, torch.bfloat16
+  triton_mm_58 15.4583 ms 100.0% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4
+  triton_mm_55 15.4601 ms 100.0% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4
+  triton_mm_59 15.4675 ms 99.9% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=64, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4
+  triton_mm_57 15.5730 ms 99.3% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=8
+  mm 15.6334 ms 98.9% 
+  triton_mm_53 15.6877 ms 98.5% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=64, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4
+  triton_mm_51 15.6948 ms 98.5% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4
+  triton_mm_56 15.7524 ms 98.1% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=8
+  triton_mm_52 15.9314 ms 97.0% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=8
+  triton_mm_49 17.4213 ms 88.7% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=64, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=8
+SingleProcess AUTOTUNE benchmarking takes 4.4709 seconds and 0.0001 seconds precompiling for 22 choices
+
+=== decode: call tree of the traced forward (us) ===
+op                                               CPU total  CPU self       GPU
+forward                                              204.1      25.4     532.3
+  TorchDynamo Cache Lookup                             7.8       7.8       0.0
+  Torch-Compiled Region: 0/0                         170.9      37.8     532.3
+    Pregraph bytecode                                  2.3       2.3       0.0
+    AOTDispatcher Runtime Wrapper Prologue             1.4       1.4       0.0
+    ## Call CompiledFxGraph fwprttle35ocojwhi66c     129.4      85.8     532.3
+      triton_red_fused__to_copy_mean_pow_0            19.1      11.9       1.2
+        cuLaunchKernel                                 7.2       7.2       0.0
+      triton_red_fused__to_copy_add_mean_mm_mul_      13.6      10.2     353.4
+        cuLaunchKernel                                 3.4       3.4       0.0
+      triton_red_fused__unsafe_view_add_mm_mul_s      10.9       7.9     177.7
+        cuLaunchKernel                                 3.0       3.0       0.0
+
+=== decode: the same forward, grouped by op/kernel name ===
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+## Call CompiledFxGraph fwprttle35ocojwhi66c73r6nqik...         0.00%       0.000us         0.00%       0.000us       0.000us     565.216us       106.18%     565.216us     565.216us             1  
+                                          ProfilerStep*         2.52%      17.773us        99.88%     703.453us     703.453us       0.000us         0.00%     532.321us     532.321us             1  
+                                                forward         3.61%      25.418us        28.97%     204.064us     204.064us       0.000us         0.00%     532.321us     532.321us             1  
+                             Torch-Compiled Region: 0/0         5.36%      37.771us        24.26%     170.881us     170.881us       0.000us         0.00%     532.321us     532.321us             1  
+## Call CompiledFxGraph fwprttle35ocojwhi66c73r6nqik...        12.18%      85.752us        18.37%     129.374us     129.374us       0.000us         0.00%     532.321us     532.321us             1  
+triton_red_fused__to_copy_add_mean_mm_mul_pow_rsqrt_...         1.45%      10.188us         1.93%      13.605us      13.605us     353.440us        66.40%     353.440us     353.440us             1  
+triton_red_fused__to_copy_add_mean_mm_mul_pow_rsqrt_...         0.00%       0.000us         0.00%       0.000us       0.000us     353.440us        66.40%     353.440us     353.440us             1  
+triton_red_fused__unsafe_view_add_mm_mul_silu_t_view...         1.13%       7.925us         1.55%      10.901us      10.901us     177.697us        33.38%     177.697us     177.697us             1  
+triton_red_fused__unsafe_view_add_mm_mul_silu_t_view...         0.00%       0.000us         0.00%       0.000us       0.000us     177.697us        33.38%     177.697us     177.697us             1  
+                   triton_red_fused__to_copy_mean_pow_0         1.70%      11.943us         2.71%      19.116us      19.116us       1.184us         0.22%       1.184us       1.184us             1  
+                   triton_red_fused__to_copy_mean_pow_0         0.00%       0.000us         0.00%       0.000us       0.000us       1.184us         0.22%       1.184us       1.184us             1  
+                               TorchDynamo Cache Lookup         1.10%       7.765us         1.10%       7.765us       7.765us       0.000us         0.00%       0.000us       0.000us             1  
+                                      Pregraph bytecode         0.33%       2.334us         0.33%       2.334us       2.334us       0.000us         0.00%       0.000us       0.000us             1  
+                 AOTDispatcher Runtime Wrapper Prologue         0.20%       1.402us         0.20%       1.402us       1.402us       0.000us         0.00%       0.000us       0.000us             1  
+                                         cuLaunchKernel         1.93%      13.566us         1.93%      13.566us       4.522us       0.000us         0.00%       0.000us       0.000us             3  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 704.324us
+Self CUDA time total: 532.321us
+
+timeline: traces/max-autotune-no-cudagraphs_1pass/decode.json
+
+=== prefill: call tree of the traced forward (us) ===
+op                                               CPU total  CPU self       GPU
+forward                                              211.0      25.5   46606.0
+  TorchDynamo Cache Lookup                             9.8       9.8       0.0
+  Torch-Compiled Region: 0/1                         175.7      31.0   46606.0
+    Pregraph bytecode                                  3.2       3.2       0.0
+    AOTDispatcher Runtime Wrapper Prologue             4.8       4.8       0.0
+    ## Call CompiledFxGraph fifdznfyo27sa5zueuyx     136.6      87.4   46606.0
+      triton_red_fused__to_copy_add_mean_mul_pow      19.0      11.4     318.1
+        cuLaunchKernel                                 7.6       7.6       0.0
+      triton_tem_fused__to_copy_add_mean_mm_mul_      12.0       8.2   15412.9
+        cuLaunchKernel                                 3.9       3.9       0.0
+      triton_tem_fused__unsafe_view_mm_mul_silu_      10.4       7.5   15453.5
+        cuLaunchKernel                                 2.8       2.8       0.0
+      triton_tem_fused__unsafe_view_add_mm_mul_s       7.8       5.4   15421.5
+        cuLaunchKernel                                 2.4       2.4       0.0
+
+=== prefill: the same forward, grouped by op/kernel name ===
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+## Call CompiledFxGraph fifdznfyo27sa5zueuyxq35bnf32...         0.00%       0.000us         0.00%       0.000us       0.000us      46.608ms       100.00%      46.608ms      46.608ms             1  
+                                          ProfilerStep*         0.06%      26.199us       100.00%      46.735ms      46.735ms       0.000us         0.00%      46.606ms      46.606ms             1  
+                                                forward         0.05%      25.538us         0.45%     210.987us     210.987us       0.000us         0.00%      46.606ms      46.606ms             1  
+                             Torch-Compiled Region: 0/1         0.07%      31.029us         0.38%     175.660us     175.660us       0.000us         0.00%      46.606ms      46.606ms             1  
+## Call CompiledFxGraph fifdznfyo27sa5zueuyxq35bnf32...         0.19%      87.405us         0.29%     136.617us     136.617us       0.000us         0.00%      46.606ms      46.606ms             1  
+     triton_tem_fused__unsafe_view_mm_mul_silu_t_view_2         0.02%       7.524us         0.02%      10.359us      10.359us      15.453ms        33.16%      15.453ms      15.453ms             1  
+     triton_tem_fused__unsafe_view_mm_mul_silu_t_view_2         0.00%       0.000us         0.00%       0.000us       0.000us      15.453ms        33.16%      15.453ms      15.453ms             1  
+triton_tem_fused__unsafe_view_add_mm_mul_silu_t_view...         0.01%       5.411us         0.02%       7.845us       7.845us      15.421ms        33.09%      15.421ms      15.421ms             1  
+triton_tem_fused__unsafe_view_add_mm_mul_silu_t_view...         0.00%       0.000us         0.00%       0.000us       0.000us      15.421ms        33.09%      15.421ms      15.421ms             1  
+triton_tem_fused__to_copy_add_mean_mm_mul_pow_rsqrt_...         0.02%       8.176us         0.03%      12.033us      12.033us      15.413ms        33.07%      15.413ms      15.413ms             1  
+triton_tem_fused__to_copy_add_mean_mm_mul_pow_rsqrt_...         0.00%       0.000us         0.00%       0.000us       0.000us      15.413ms        33.07%      15.413ms      15.413ms             1  
+     triton_red_fused__to_copy_add_mean_mul_pow_rsqrt_0         0.02%      11.371us         0.04%      18.975us      18.975us     318.147us         0.68%     318.147us     318.147us             1  
+     triton_red_fused__to_copy_add_mean_mul_pow_rsqrt_0         0.00%       0.000us         0.00%       0.000us       0.000us     318.147us         0.68%     318.147us     318.147us             1  
+                               TorchDynamo Cache Lookup         0.02%       9.789us         0.02%       9.789us       9.789us       0.000us         0.00%       0.000us       0.000us             1  
+                                      Pregraph bytecode         0.01%       3.165us         0.01%       3.165us       3.165us       0.000us         0.00%       0.000us       0.000us             1  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 46.737ms
+Self CUDA time total: 46.606ms
+
+timeline: traces/max-autotune-no-cudagraphs_1pass/prefill.json

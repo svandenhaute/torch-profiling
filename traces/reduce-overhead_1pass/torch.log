@@ -1,0 +1,76 @@
+
+=== decode: call tree of the traced forward (us) ===
+op                                               CPU total  CPU self       GPU
+forward                                              152.9      24.4     541.6
+  TorchDynamo Cache Lookup                             7.3       7.3       0.0
+  Torch-Compiled Region: 0/0                         121.3      38.6     541.6
+    Pregraph bytecode                                  1.9       1.9       0.0
+    AOTDispatcher Runtime Wrapper Prologue             1.5       1.5       0.0
+    ## Call CompiledFxGraph f73gwvby65ado3wmayov      79.3      55.5       1.7
+      aten::_debug_has_internal_overlap                0.4       0.4       0.0
+      aten::_foreach_copy_                            15.4       6.5       1.7
+        cudaLaunchKernel                               8.9       8.9       0.0
+      cudaGraphLaunch                                  8.1       8.1       0.0
+
+=== decode: the same forward, grouped by op/kernel name ===
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+## Call CompiledFxGraph f73gwvby65ado3wmayovy66oidk5...         0.00%       0.000us         0.00%       0.000us       0.000us     552.836us       102.07%     552.836us     552.836us             1  
+                                          ProfilerStep*         2.61%      17.942us        99.81%     686.080us     686.080us       0.000us         0.00%     541.604us     541.604us             1  
+                                                forward         3.54%      24.356us        22.25%     152.918us     152.918us       0.000us         0.00%     541.604us     541.604us             1  
+                             Torch-Compiled Region: 0/0         5.62%      38.613us        17.65%     121.298us     121.298us     539.940us        99.69%     541.604us     541.604us             1  
+std::enable_if<!(false), void>::type internal::gemvx...         0.00%       0.000us         0.00%       0.000us       0.000us     536.580us        99.07%     536.580us     178.860us             3  
+## Call CompiledFxGraph f73gwvby65ado3wmayovy66oidk5...         8.07%      55.454us        11.54%      79.309us      79.309us       0.000us         0.00%       1.664us       1.664us             1  
+                                   aten::_foreach_copy_         0.94%       6.453us         2.23%      15.359us      15.359us       1.664us         0.31%       1.664us       1.664us             1  
+void at::native::(anonymous namespace)::multi_tensor...         0.00%       0.000us         0.00%       0.000us       0.000us       1.664us         0.31%       1.664us       1.664us             1  
+     triton_red_fused__to_copy_add_mean_mul_pow_rsqrt_0         0.00%       0.000us         0.00%       0.000us       0.000us       1.536us         0.28%       1.536us       1.536us             1  
+               triton_poi_fused__unsafe_view_mul_silu_1         0.00%       0.000us         0.00%       0.000us       0.000us       0.928us         0.17%       0.928us       0.928us             1  
+                    triton_poi_fused__unsafe_view_add_2         0.00%       0.000us         0.00%       0.000us       0.000us       0.896us         0.17%       0.896us       0.896us             1  
+                               TorchDynamo Cache Lookup         1.06%       7.264us         1.06%       7.264us       7.264us       0.000us         0.00%       0.000us       0.000us             1  
+                                      Pregraph bytecode         0.27%       1.863us         0.27%       1.863us       1.863us       0.000us         0.00%       0.000us       0.000us             1  
+                 AOTDispatcher Runtime Wrapper Prologue         0.22%       1.513us         0.22%       1.513us       1.513us       0.000us         0.00%       0.000us       0.000us             1  
+                      aten::_debug_has_internal_overlap         0.06%       0.430us         0.06%       0.430us       0.430us       0.000us         0.00%       0.000us       0.000us             1  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 687.373us
+Self CUDA time total: 541.604us
+
+timeline: traces/reduce-overhead_1pass/decode.json
+
+=== prefill: call tree of the traced forward (us) ===
+op                                               CPU total  CPU self       GPU
+forward                                              293.5      48.7   52192.8
+  TorchDynamo Cache Lookup                            30.3      30.3       0.0
+  Torch-Compiled Region: 0/1                         214.5      57.9   52192.8
+    Pregraph bytecode                                  6.1       6.1       0.0
+    AOTDispatcher Runtime Wrapper Prologue             3.7       3.7       0.0
+    ## Call CompiledFxGraph ftzfe2esojeafaxg73by     146.9      94.0     386.0
+      aten::_debug_has_internal_overlap                1.1       1.1       0.0
+      aten::_foreach_copy_                            34.6      14.5     386.0
+        cudaLaunchKernel                              20.1      20.1       0.0
+      cudaGraphLaunch                                 17.2      17.2       0.0
+
+=== prefill: the same forward, grouped by op/kernel name ===
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                          ProfilerStep*         0.05%      25.288us       100.00%      52.456ms      52.456ms       0.000us         0.00%      52.193ms      52.193ms             1  
+                                                forward         0.09%      48.741us         0.56%     293.532us     293.532us       0.000us         0.00%      52.193ms      52.193ms             1  
+                             Torch-Compiled Region: 0/1         0.11%      57.879us         0.41%     214.524us     214.524us      51.807ms        99.26%      52.193ms      52.193ms             1  
+## Call CompiledFxGraph ftzfe2esojeafaxg73byez5rbr62...         0.00%       0.000us         0.00%       0.000us       0.000us      52.193ms       100.00%      52.193ms      52.193ms             1  
+ampere_bf16_s1688gemm_bf16_64x128_sliced1x2_ldg8_f2f...         0.00%       0.000us         0.00%       0.000us       0.000us      32.834ms        62.91%      32.834ms      16.417ms             2  
+ampere_bf16_s1688gemm_bf16_128x64_sliced1x2_ldg8_f2f...         0.00%       0.000us         0.00%       0.000us       0.000us      16.385ms        31.39%      16.385ms      16.385ms             1  
+               triton_poi_fused__unsafe_view_mul_silu_1         0.00%       0.000us         0.00%       0.000us       0.000us       1.707ms         3.27%       1.707ms       1.707ms             1  
+                    triton_poi_fused__unsafe_view_add_2         0.00%       0.000us         0.00%       0.000us       0.000us     525.925us         1.01%     525.925us     525.925us             1  
+## Call CompiledFxGraph ftzfe2esojeafaxg73byez5rbr62...         0.18%      93.988us         0.28%     146.857us     146.857us       0.000us         0.00%     385.988us     385.988us             1  
+                                   aten::_foreach_copy_         0.03%      14.467us         0.07%      34.565us      34.565us     385.988us         0.74%     385.988us     385.988us             1  
+void at::native::(anonymous namespace)::multi_tensor...         0.00%       0.000us         0.00%       0.000us       0.000us     385.988us         0.74%     385.988us     385.988us             1  
+     triton_red_fused__to_copy_add_mean_mul_pow_rsqrt_0         0.00%       0.000us         0.00%       0.000us       0.000us     351.332us         0.67%     351.332us     351.332us             1  
+                                               memset32         0.00%       0.000us         0.00%       0.000us       0.000us       3.776us         0.01%       3.776us       1.259us             3  
+                               TorchDynamo Cache Lookup         0.06%      30.267us         0.06%      30.267us      30.267us       0.000us         0.00%       0.000us       0.000us             1  
+                                      Pregraph bytecode         0.01%       6.091us         0.01%       6.091us       6.091us       0.000us         0.00%       0.000us       0.000us             1  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 52.458ms
+Self CUDA time total: 52.193ms
+
+timeline: traces/reduce-overhead_1pass/prefill.json

@@ -1,0 +1,110 @@
+In file included from /home/svandenhaute/micromamba/envs/py312env/include/python3.12/Python.h:12,
+                 from /home/svandenhaute/micromamba/envs/py312env/lib/python3.12/site-packages/triton/backends/nvidia/driver.c:9:
+/home/svandenhaute/micromamba/envs/py312env/include/python3.12/pyconfig.h:1874:9: warning: ‘_POSIX_C_SOURCE’ redefined
+ 1874 | #define _POSIX_C_SOURCE 200809L
+      |         ^~~~~~~~~~~~~~~
+In file included from /usr/include/bits/libc-header-start.h:33,
+                 from /usr/include/stdlib.h:26,
+                 from /home/svandenhaute/micromamba/envs/py312env/lib/python3.12/site-packages/triton/backends/nvidia/include/cuda.h:56,
+                 from /home/svandenhaute/micromamba/envs/py312env/lib/python3.12/site-packages/triton/backends/nvidia/driver.c:1:
+/usr/include/features.h:319:10: note: this is the location of the previous definition
+  319 | # define _POSIX_C_SOURCE        202405L
+      |          ^~~~~~~~~~~~~~~
+
+=== decode: call tree of the traced forward (us) ===
+op                                               CPU total  CPU self       GPU
+forward                                              293.6      36.1     541.9
+  TorchDynamo Cache Lookup                            15.0      15.0       0.0
+  Torch-Compiled Region: 0/0                         242.5      50.6     541.9
+    Pregraph bytecode                                  3.1       3.1       0.0
+    AOTDispatcher Runtime Wrapper Prologue             1.9       1.9       0.0
+    ## Call CompiledFxGraph f4slqed3cl2nkpy53zeq     186.9     105.4     541.9
+      triton_red_fused__to_copy_add_mean_mul_pow      25.8      17.9       1.6
+        cuLaunchKernel                                 7.9       7.9       0.0
+      aten::mm                                        18.7      14.3     177.3
+        cudaLaunchKernel                               4.4       4.4       0.0
+      aten::mm                                         7.5       4.5     177.3
+        cudaLaunchKernel                               2.9       2.9       0.0
+      triton_poi_fused__unsafe_view_mul_silu_1        10.3       7.3       1.0
+        cuLaunchKernel                                 3.0       3.0       0.0
+      aten::mm                                         9.7       6.8     183.7
+        cudaLaunchKernel                               2.9       2.9       0.0
+      triton_poi_fused__unsafe_view_add_2              9.5       6.1       1.0
+        cuLaunchKernel                                 3.4       3.4       0.0
+
+=== decode: the same forward, grouped by op/kernel name ===
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  Total MFLOPs  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+## Call CompiledFxGraph f4slqed3cl2nkpy53zeq7x6kwkp3...         0.00%       0.000us         0.00%       0.000us       0.000us     575.273us       106.15%     575.273us     575.273us             1            --  
+                                          ProfilerStep*         3.12%      23.304us        99.87%     746.444us     746.444us       0.000us         0.00%     541.929us     541.929us             1            --  
+                                                forward         4.83%      36.067us        39.29%     293.632us     293.632us       0.000us         0.00%     541.929us     541.929us             1            --  
+                             Torch-Compiled Region: 0/0         6.77%      50.635us        32.45%     242.537us     242.537us       0.000us         0.00%     541.929us     541.929us             1            --  
+## Call CompiledFxGraph f4slqed3cl2nkpy53zeq7x6kwkp3...        14.11%     105.449us        25.01%     186.932us     186.932us       0.000us         0.00%     541.929us     541.929us             1            --  
+                                               aten::mm         3.42%      25.568us         4.80%      35.858us      11.953us     538.344us        99.34%     538.344us     179.448us             3       503.316  
+std::enable_if<!(false), void>::type internal::gemvx...         0.00%       0.000us         0.00%       0.000us       0.000us     538.344us        99.34%     538.344us     179.448us             3            --  
+     triton_red_fused__to_copy_add_mean_mul_pow_rsqrt_0         2.39%      17.863us         3.45%      25.798us      25.798us       1.632us         0.30%       1.632us       1.632us             1            --  
+     triton_red_fused__to_copy_add_mean_mul_pow_rsqrt_0         0.00%       0.000us         0.00%       0.000us       0.000us       1.632us         0.30%       1.632us       1.632us             1            --  
+               triton_poi_fused__unsafe_view_mul_silu_1         0.98%       7.343us         1.38%      10.339us      10.339us       0.992us         0.18%       0.992us       0.992us             1            --  
+               triton_poi_fused__unsafe_view_mul_silu_1         0.00%       0.000us         0.00%       0.000us       0.000us       0.992us         0.18%       0.992us       0.992us             1            --  
+                    triton_poi_fused__unsafe_view_add_2         0.81%       6.072us         1.27%       9.488us       9.488us       0.961us         0.18%       0.961us       0.961us             1            --  
+                    triton_poi_fused__unsafe_view_add_2         0.00%       0.000us         0.00%       0.000us       0.000us       0.961us         0.18%       0.961us       0.961us             1            --  
+                               TorchDynamo Cache Lookup         2.01%      15.028us         2.01%      15.028us      15.028us       0.000us         0.00%       0.000us       0.000us             1            --  
+                                      Pregraph bytecode         0.41%       3.066us         0.41%       3.066us       3.066us       0.000us         0.00%       0.000us       0.000us             1            --  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 747.386us
+Self CUDA time total: 541.929us
+
+timeline: traces/default_1pass/decode.json
+
+=== prefill: call tree of the traced forward (us) ===
+op                                               CPU total  CPU self       GPU
+forward                                              568.1      62.6   52667.0
+  TorchDynamo Cache Lookup                            42.6      42.6       0.0
+  Torch-Compiled Region: 0/1                         462.9      76.5   52667.0
+    Pregraph bytecode                                  7.8       7.8       0.0
+    AOTDispatcher Runtime Wrapper Prologue             4.5       4.5       0.0
+    ## Call CompiledFxGraph fa5rzz63bxzodp5odyzi     374.1     145.2   52667.0
+      triton_red_fused__to_copy_add_mean_mul_pow      46.2      23.2     361.6
+        cuLaunchKernel                                23.0      23.0       0.0
+      aten::mm                                        82.7      63.3   16906.9
+        cudaMemsetAsync                               13.2      13.2       0.0
+        cudaOccupancyMaxActiveBlocksPerMultiproc       2.0       2.0       0.0
+        cudaLaunchKernel                               4.2       4.2       0.0
+      aten::mm                                        32.8      27.1   16653.9
+        cudaMemsetAsync                                3.0       3.0       0.0
+        cudaOccupancyMaxActiveBlocksPerMultiproc       0.3       0.3       0.0
+        cudaLaunchKernel                               2.4       2.4       0.0
+      triton_poi_fused__unsafe_view_mul_silu_1        16.6      12.0    1729.1
+        cuLaunchKernel                                 4.6       4.6       0.0
+      aten::mm                                        39.0      30.6   16503.7
+        cudaMemsetAsync                                4.0       4.0       0.0
+        cudaOccupancyMaxActiveBlocksPerMultiproc       1.0       1.0       0.0
+        cudaLaunchKernel                               3.5       3.5       0.0
+      triton_poi_fused__unsafe_view_add_2             11.6       7.8     511.8
+        cuLaunchKernel                                 3.8       3.8       0.0
+
+=== prefill: the same forward, grouped by op/kernel name ===
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  Total TFLOPs  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+## Call CompiledFxGraph fa5rzz63bxzodp5odyzi24vtwthe...         0.00%       0.000us         0.00%       0.000us       0.000us      52.672ms       100.01%      52.672ms      52.672ms             1            --  
+                                          ProfilerStep*         0.07%      39.112us       100.00%      52.976ms      52.976ms       0.000us         0.00%      52.667ms      52.667ms             1            --  
+                                                forward         0.12%      62.607us         1.07%     568.139us     568.139us       0.000us         0.00%      52.667ms      52.667ms             1            --  
+                             Torch-Compiled Region: 0/1         0.14%      76.495us         0.87%     462.921us     462.921us       0.000us         0.00%      52.667ms      52.667ms             1            --  
+## Call CompiledFxGraph fa5rzz63bxzodp5odyzi24vtwthe...         0.27%     145.193us         0.71%     374.104us     374.104us       0.000us         0.00%      52.667ms      52.667ms             1            --  
+                                               aten::mm         0.23%     120.927us         0.29%     154.511us      51.504us      50.065ms        95.06%      50.065ms      16.688ms             3         8.246  
+ampere_bf16_s1688gemm_bf16_64x128_sliced1x2_ldg8_f2f...         0.00%       0.000us         0.00%       0.000us       0.000us      33.557ms        63.72%      33.557ms      16.779ms             2            --  
+ampere_bf16_s1688gemm_bf16_128x64_sliced1x2_ldg8_f2f...         0.00%       0.000us         0.00%       0.000us       0.000us      16.502ms        31.33%      16.502ms      16.502ms             1            --  
+               triton_poi_fused__unsafe_view_mul_silu_1         0.02%      12.002us         0.03%      16.581us      16.581us       1.729ms         3.28%       1.729ms       1.729ms             1            --  
+               triton_poi_fused__unsafe_view_mul_silu_1         0.00%       0.000us         0.00%       0.000us       0.000us       1.729ms         3.28%       1.729ms       1.729ms             1            --  
+                    triton_poi_fused__unsafe_view_add_2         0.01%       7.825us         0.02%      11.632us      11.632us     511.781us         0.97%     511.781us     511.781us             1            --  
+                    triton_poi_fused__unsafe_view_add_2         0.00%       0.000us         0.00%       0.000us       0.000us     511.781us         0.97%     511.781us     511.781us             1            --  
+     triton_red_fused__to_copy_add_mean_mul_pow_rsqrt_0         0.04%      23.224us         0.09%      46.187us      46.187us     361.572us         0.69%     361.572us     361.572us             1            --  
+     triton_red_fused__to_copy_add_mean_mul_pow_rsqrt_0         0.00%       0.000us         0.00%       0.000us       0.000us     361.572us         0.69%     361.572us     361.572us             1            --  
+                                        Memset (Device)         0.00%       0.000us         0.00%       0.000us       0.000us       5.376us         0.01%       5.376us       1.792us             3            --  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 52.978ms
+Self CUDA time total: 52.667ms
+
+timeline: traces/default_1pass/prefill.json

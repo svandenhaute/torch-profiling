@@ -1,0 +1,186 @@
+
+=== decode: call tree of the traced forward (us) ===
+op                                               CPU total  CPU self       GPU
+forward                                              285.2     101.9     551.8
+  aten::to                                            30.3       1.6       1.8
+    aten::_to_copy                                    28.7      10.8       1.8
+      aten::empty_strided                              5.0       5.0       0.0
+      aten::copy_                                     12.9       5.6       1.8
+        cudaLaunchKernel                               7.3       7.3       0.0
+  aten::pow                                           14.0      10.6       1.0
+    aten::result_type                                  0.3       0.3       0.0
+    aten::to                                           0.2       0.2       0.0
+    cudaLaunchKernel                                   2.9       2.9       0.0
+  aten::mean                                           8.1       5.6       2.3
+    cudaLaunchKernel                                   2.5       2.5       0.0
+  aten::add                                            7.1       4.7       1.0
+    cudaLaunchKernel                                   2.4       2.4       0.0
+  aten::rsqrt                                          5.3       3.1       1.0
+    cudaLaunchKernel                                   2.2       2.2       0.0
+  aten::mul                                            6.0       3.8       1.3
+    cudaLaunchKernel                                   2.2       2.2       0.0
+  aten::type_as                                       15.2       4.7       1.0
+    aten::to                                          10.5       1.1       1.0
+      aten::_to_copy                                   9.4       2.1       1.0
+        aten::empty_strided                            2.0       2.0       0.0
+        aten::copy_                                    5.4       2.7       1.0
+          cudaLaunchKernel                             2.7       2.7       0.0
+  aten::mul                                            5.7       3.3       1.0
+    cudaLaunchKernel                                   2.4       2.4       0.0
+  aten::linear                                        38.0       1.8     178.5
+    aten::t                                           14.1       2.1       0.0
+      aten::transpose                                 12.0      11.2       0.0
+        aten::as_strided                               0.8       0.8       0.0
+    aten::matmul                                      22.1       4.3     178.5
+      aten::reshape                                    1.4       0.9       0.0
+        aten::view                                     0.5       0.5       0.0
+      aten::mm                                        16.0      11.9     178.5
+        cudaLaunchKernel                               4.1       4.1       0.0
+      aten::_unsafe_view                               0.4       0.4       0.0
+  aten::silu                                           7.1       4.3       1.2
+    cudaLaunchKernel                                   2.8       2.8       0.0
+  aten::linear                                        16.3       1.1     178.9
+    aten::t                                            2.4       1.0       0.0
+      aten::transpose                                  1.5       1.0       0.0
+        aten::as_strided                               0.5       0.5       0.0
+    aten::matmul                                      12.8       2.5     178.9
+      aten::reshape                                    0.8       0.6       0.0
+        aten::view                                     0.2       0.2       0.0
+      aten::mm                                         9.2       6.5     178.9
+        cudaLaunchKernel                               2.7       2.7       0.0
+      aten::_unsafe_view                               0.3       0.3       0.0
+  aten::mul                                            6.1       3.8       1.0
+    cudaLaunchKernel                                   2.3       2.3       0.0
+  aten::linear                                        17.8       0.9     181.0
+    aten::t                                            4.6       0.8       0.0
+      aten::transpose                                  3.7       3.4       0.0
+        aten::as_strided                               0.3       0.3       0.0
+    aten::matmul                                      12.4       2.2     181.0
+      aten::reshape                                    0.8       0.5       0.0
+        aten::view                                     0.2       0.2       0.0
+      aten::mm                                         9.2       6.3     181.0
+        cudaLaunchKernel                               2.9       2.9       0.0
+      aten::_unsafe_view                               0.2       0.2       0.0
+  aten::add                                            6.2       3.9       1.0
+    cudaLaunchKernel                                   2.3       2.3       0.0
+
+=== decode: the same forward, grouped by op/kernel name ===
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  Total KFLOPs  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                forward         0.00%       0.000us         0.00%       0.000us       0.000us     685.536us       124.24%     685.536us     685.536us             1            --  
+                                          ProfilerStep*         2.69%      20.508us        99.88%     760.801us     760.801us       0.000us         0.00%     551.776us     551.776us             1            --  
+                                                forward        13.38%     101.903us        37.45%     285.246us     285.246us       0.000us         0.00%     551.776us     551.776us             1            --  
+                                           aten::linear         0.50%       3.836us         9.47%      72.174us      24.058us       0.000us         0.00%     538.304us     179.435us             3            --  
+                                           aten::matmul         1.18%       8.984us         6.20%      47.218us      15.739us       0.000us         0.00%     538.304us     179.435us             3            --  
+                                               aten::mm         3.24%      24.689us         4.51%      34.386us      11.462us     538.304us        97.56%     538.304us     179.435us             3    503316.480  
+std::enable_if<!(false), void>::type internal::gemvx...         0.00%       0.000us         0.00%       0.000us       0.000us     538.304us        97.56%     538.304us     179.435us             3            --  
+                                              aten::mul         1.44%      10.931us         2.34%      17.854us       5.951us       3.264us         0.59%       3.264us       1.088us             3        26.624  
+                                               aten::to         0.37%       2.815us         5.38%      40.947us      13.649us       0.000us         0.00%       2.752us       0.917us             3            --  
+                                         aten::_to_copy         1.69%      12.864us         5.01%      38.132us      19.066us       0.000us         0.00%       2.752us       1.376us             2            --  
+                                            aten::copy_         1.09%       8.306us         2.40%      18.274us       9.137us       2.752us         0.50%       2.752us       1.376us             2            --  
+                                             aten::mean         0.74%       5.611us         1.06%       8.105us       8.105us       2.304us         0.42%       2.304us       2.304us             1            --  
+void at::native::reduce_kernel<512, 1, at::native::R...         0.00%       0.000us         0.00%       0.000us       0.000us       2.304us         0.42%       2.304us       2.304us             1            --  
+void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us       1.984us         0.36%       1.984us       0.992us             2            --  
+                                              aten::add         1.14%       8.667us         1.75%      13.335us       6.668us       1.920us         0.35%       1.920us       0.960us             2         5.121  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 761.732us
+Self CUDA time total: 551.776us
+
+timeline: traces/eager_1pass/decode.json
+
+=== prefill: call tree of the traced forward (us) ===
+op                                               CPU total  CPU self       GPU
+forward                                              311.4      78.6   55054.2
+  aten::to                                            27.1       1.2     562.0
+    aten::_to_copy                                    25.9       5.7     562.0
+      aten::empty_strided                              5.4       5.4       0.0
+      aten::copy_                                     14.8       6.1     562.0
+        cudaLaunchKernel                               8.7       8.7       0.0
+  aten::pow                                           11.0       7.2     738.5
+    aten::result_type                                  0.3       0.3       0.0
+    aten::to                                           0.2       0.2       0.0
+    cudaLaunchKernel                                   3.3       3.3       0.0
+  aten::mean                                           8.6       6.0     413.3
+    cudaLaunchKernel                                   2.7       2.7       0.0
+  aten::add                                            7.2       4.8       1.6
+    cudaLaunchKernel                                   2.4       2.4       0.0
+  aten::rsqrt                                          5.9       3.5       1.3
+    cudaLaunchKernel                                   2.4       2.4       0.0
+  aten::mul                                            5.9       3.7     686.4
+    cudaLaunchKernel                                   2.2       2.2       0.0
+  aten::type_as                                       10.6       1.1     550.4
+    aten::to                                           9.5       1.0     550.4
+      aten::_to_copy                                   8.5       2.1     550.4
+        aten::empty_strided                            1.7       1.7       0.0
+        aten::copy_                                    4.7       2.5     550.4
+          cudaLaunchKernel                             2.2       2.2       0.0
+  aten::mul                                            5.8       3.4     379.0
+    cudaLaunchKernel                                   2.4       2.4       0.0
+  aten::linear                                        53.6       1.5   16142.8
+    aten::t                                            4.4       1.8       0.0
+      aten::transpose                                  2.6       1.8       0.0
+        aten::as_strided                               0.8       0.8       0.0
+    aten::matmul                                      47.7       3.6   16142.8
+      aten::reshape                                    1.4       0.8       0.0
+        aten::view                                     0.6       0.6       0.0
+      aten::mm                                        42.3      33.4   16142.8
+        cudaMemsetAsync                                5.5       5.5       0.0
+        cudaOccupancyMaxActiveBlocksPerMultiproc       0.7       0.7       0.0
+        cudaLaunchKernel                               2.6       2.6       0.0
+      aten::_unsafe_view                               0.5       0.5       0.0
+  aten::silu                                           6.7       4.3    1156.6
+    cudaLaunchKernel                                   2.4       2.4       0.0
+  aten::linear                                        41.7       1.1   15964.1
+    aten::t                                            2.3       1.0       0.0
+      aten::transpose                                  1.3       0.9       0.0
+        aten::as_strided                               0.4       0.4       0.0
+    aten::matmul                                      38.3       2.7   15964.1
+      aten::reshape                                    0.8       0.5       0.0
+        aten::view                                     0.3       0.3       0.0
+      aten::mm                                        34.5      28.2   15964.1
+        cudaMemsetAsync                                3.5       3.5       0.0
+        cudaOccupancyMaxActiveBlocksPerMultiproc       0.4       0.4       0.0
+        cudaLaunchKernel                               2.4       2.4       0.0
+      aten::_unsafe_view                               0.3       0.3       0.0
+  aten::mul                                            6.4       4.0    1733.0
+    cudaLaunchKernel                                   2.4       2.4       0.0
+  aten::linear                                        36.1       1.0   16204.3
+    aten::t                                            2.0       0.9       0.0
+      aten::transpose                                  1.1       0.8       0.0
+        aten::as_strided                               0.3       0.3       0.0
+    aten::matmul                                      33.2       2.3   16204.3
+      aten::reshape                                    0.8       0.5       0.0
+        aten::view                                     0.3       0.3       0.0
+      aten::mm                                        29.8      24.1   16204.3
+        cudaMemsetAsync                                3.2       3.2       0.0
+        cudaOccupancyMaxActiveBlocksPerMultiproc       0.3       0.3       0.0
+        cudaLaunchKernel                               2.1       2.1       0.0
+      aten::_unsafe_view                               0.2       0.2       0.0
+  aten::add                                            6.2       4.0     520.9
+    cudaLaunchKernel                                   2.2       2.2       0.0
+
+=== prefill: the same forward, grouped by op/kernel name ===
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  Total MFLOPs  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                forward         0.00%       0.000us         0.00%       0.000us       0.000us      55.064ms       100.02%      55.064ms      55.064ms             1            --  
+                                          ProfilerStep*         0.05%      30.257us       100.00%      55.145ms      55.145ms       0.000us         0.00%      55.054ms      55.054ms             1            --  
+                                                forward         0.14%      78.630us         0.56%     311.416us     311.416us       0.000us         0.00%      55.054ms      55.054ms             1            --  
+                                           aten::linear         0.01%       3.566us         0.24%     131.346us      43.782us       0.000us         0.00%      48.311ms      16.104ms             3            --  
+                                           aten::matmul         0.02%       8.558us         0.22%     119.144us      39.715us       0.000us         0.00%      48.311ms      16.104ms             3            --  
+                                               aten::mm         0.16%      85.730us         0.19%     106.560us      35.520us      48.311ms        87.75%      48.311ms      16.104ms             3   8246337.208  
+ampere_bf16_s1688gemm_bf16_64x128_sliced1x2_ldg8_f2f...         0.00%       0.000us         0.00%       0.000us       0.000us      32.104ms        58.31%      32.104ms      16.052ms             2            --  
+ampere_bf16_s1688gemm_bf16_128x64_sliced1x2_ldg8_f2f...         0.00%       0.000us         0.00%       0.000us       0.000us      16.203ms        29.43%      16.203ms      16.203ms             1            --  
+                                              aten::mul         0.02%      11.062us         0.03%      18.084us       6.028us       2.798ms         5.08%       2.798ms     932.820us             3       352.327  
+void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us       1.733ms         3.15%       1.733ms       1.733ms             1            --  
+                                             aten::silu         0.01%       4.328us         0.01%       6.683us       6.683us       1.157ms         2.10%       1.157ms       1.157ms             1            --  
+void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us       1.157ms         2.10%       1.157ms       1.157ms             1            --  
+                                               aten::to         0.00%       2.435us         0.07%      36.830us      12.277us       0.000us         0.00%       1.112ms     370.788us             3            --  
+                                         aten::_to_copy         0.01%       7.715us         0.06%      34.395us      17.197us       0.000us         0.00%       1.112ms     556.181us             2            --  
+                                            aten::copy_         0.02%       8.667us         0.04%      19.507us       9.754us       1.112ms         2.02%       1.112ms     556.181us             2            --  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 55.148ms
+Self CUDA time total: 55.054ms
+
+timeline: traces/eager_1pass/prefill.json
